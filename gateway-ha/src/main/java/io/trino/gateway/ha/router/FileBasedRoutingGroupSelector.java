@@ -85,7 +85,18 @@ public class FileBasedRoutingGroupSelector
                 rule.evaluateAction(result, data, state);
             }
         });
-        return new RoutingSelectorResponse(result.get(RESULTS_ROUTING_GROUP_KEY));
+
+        HashMap<String, String> externalHeaders = new HashMap<>();
+        String faultTolerantEnabled = result.get("faultTolerantEnabled");
+        if (faultTolerantEnabled != null && faultTolerantEnabled.equalsIgnoreCase("true")) {
+            String existingSession = request.getHeader("X-Trino-Session");
+            String newSessionValue = "retry_policy=TASK";
+            if (existingSession != null && !existingSession.isEmpty()) {
+                newSessionValue = existingSession + "," + newSessionValue;
+            }
+            externalHeaders.put("X-Trino-Session", newSessionValue);
+        }
+        return new RoutingSelectorResponse(result.get(RESULTS_ROUTING_GROUP_KEY), externalHeaders);
     }
 
     public List<RoutingRule> readRulesFromPath(Path rulesPath)
